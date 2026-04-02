@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>RideShare Live Map</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+    <style>
+        #map {
+            height: 90vh;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<h2>🚖 Live Driver Tracking</h2>
+<div id="map"></div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<!-- WebSocket libs -->
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs/lib/stomp.min.js"></script>
+
+<script>
+    // 🗺️ Create map
+    const map = L.map('map').setView([18.5204, 73.8567], 13);
+
+    // 🌍 Map tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    }).addTo(map);
+
+    // Store markers
+    const drivers = {};
+
+    // 🔌 Connect WebSocket
+    const socket = new SockJS('http://localhost:8080/ws');
+    const stompClient = Stomp.over(socket);
+
+    stompClient.connect({}, function () {
+        console.log("Connected to WebSocket");
+
+        stompClient.subscribe('/topic/driver-location', function (message) {
+            const data = JSON.parse(message.body);
+
+            const driverId = data.driverId;
+            const lat = data.latitude;
+            const lon = data.longitude;
+
+            console.log("Update:", driverId, lat, lon);
+
+            // If driver exists → update position
+            if (drivers[driverId]) {
+                drivers[driverId].setLatLng([lat, lon]);
+            } else {
+                // Create new marker
+                const marker = L.marker([lat, lon])
+                    .addTo(map)
+                    .bindPopup("Driver: " + driverId);
+
+                drivers[driverId] = marker;
+            }
+        });
+    });
+</script>
+
+</body>
+</html>
